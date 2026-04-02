@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>발로란트 미니 에임 연습장 (수정본)</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #0f1923;
+            color: #ece8e1;
+            font-family: 'Segoe UI', sans-serif;
+            margin-top: 30px;
+            cursor: crosshair; 
+        }
+        h1 {
+            color: #fa4454;
+            margin-bottom: 5px;
+        }
+        canvas {
+            background-color: #2b333e;
+            box-shadow: 0 0 20px rgba(250, 68, 84, 0.3);
+            border: 4px solid #fa4454;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .info {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .highlight {
+            color: #fa4454;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>미니 에임 훈련장</h1>
+    <p>나타나는 표적(빨간 원)을 마우스로 최대한 빠르게 클릭하세요!</p>
+    <div class="info">
+        점수: <span id="score" class="highlight">0</span> | 
+        남은 시간: <span id="time" class="highlight">30</span>초
+    </div>
+    
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+    <script>
+        // 페이지가 완전히 로드된 후 게임 스크립트 실행 (오류 방지)
+        window.onload = function() {
+            const canvas = document.getElementById("gameCanvas");
+            const ctx = canvas.getContext("2d");
+            const scoreElement = document.getElementById("score");
+            const timeElement = document.getElementById("time");
+
+            let score = 0;
+            let timeLeft = 30;
+            let gameActive = true;
+            let targets = [];
+
+            class Target {
+                constructor() {
+                    this.radius = 25; // 맞추기 쉽게 크기 살짝 키움
+                    this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                    this.y = Math.random() * (canvas.height - this.radius * 2) + this.radius;
+                    this.lifeTime = 80; 
+                }
+
+                draw() {
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = "#fa4454";
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = "#ffffff";
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 0.4, 0, Math.PI * 2);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fill();
+                }
+
+                update() {
+                    this.lifeTime--;
+                }
+            }
+
+            // 클릭 이벤트
+            canvas.addEventListener("mousedown", (e) => {
+                if (!gameActive) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                for (let i = targets.length - 1; i >= 0; i--) {
+                    const t = targets[i];
+                    const distance = Math.hypot(mouseX - t.x, mouseY - t.y);
+
+                    if (distance < t.radius) {
+                        targets.splice(i, 1);
+                        score += 100;
+                        scoreElement.innerText = score;
+                        // 하나 맞추면 바로 새 표적 하나 추가 (흐름이 끊기지 않게)
+                        targets.push(new Target());
+                        break;
+                    }
+                }
+            });
+
+            // 타이머 및 주기적 표적 생성 로직 (분리해서 안정성 강화)
+            const timerInterval = setInterval(() => {
+                if (gameActive) {
+                    timeLeft--;
+                    timeElement.innerText = timeLeft;
+
+                    // 1초마다 무조건 표적 1~2개 확정 생성
+                    targets.push(new Target());
+                    if (Math.random() > 0.5) targets.push(new Target());
+
+                    if (timeLeft <= 0) {
+                        gameActive = false;
+                        clearInterval(timerInterval);
+                        alert("훈련 종료! 최종 점수: " + score + "점\n새로고침(F5)을 눌러 다시 시작하세요!");
+                    }
+                }
+            }, 1000);
+
+            // 초기 표적 생성
+            for(let i = 0; i < 3; i++) {
+                targets.push(new Target());
+            }
+
+            // 화면 그리기 루프
+            function gameLoop() {
+                if (!gameActive) return;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                for (let i = targets.length - 1; i >= 0; i--) {
+                    targets[i].update();
+                    targets[i].draw();
+
+                    if (targets[i].lifeTime <= 0) {
+                        targets.splice(i, 1);
+                    }
+                }
+
+                requestAnimationFrame(gameLoop);
+            }
+
+            // 게임 루프 시작
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
